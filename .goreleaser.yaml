@@ -1,0 +1,70 @@
+version: 2
+
+project_name: piv-tui
+
+before:
+  hooks:
+    - sh -c 'mkdir -p .completions && go run ./cmd/piv-tui completion bash > .completions/piv-tui.bash && go run ./cmd/piv-tui completion zsh > .completions/_piv-tui && go run ./cmd/piv-tui completion fish > .completions/piv-tui.fish'
+
+builds:
+  - id: piv-tui
+    main: ./cmd/piv-tui
+    binary: piv-tui
+    flags: [-trimpath]
+    ldflags: [-s -w -X main.version={{ .Tag }} -X main.commit={{ .ShortCommit }}]
+    env: [CGO_ENABLED=0]
+    goos: [linux, windows, darwin]
+    goarch: [arm64, amd64]
+
+archives:
+  - formats: [tar.gz]
+    files:
+      - LICENSE
+      - README.md
+      - src: .completions/*
+        dst: completions
+        strip_parent: true
+    name_template: >-
+      {{ .ProjectName }}_{{ title .Os }}_{{- if eq .Arch "amd64" }}x86_64{{- else }}{{ .Arch }}{{ end }}
+    format_overrides:
+      - goos: windows
+        formats: [zip]
+
+nfpms:
+  - &package
+    id: deb
+    ids: [piv-tui]
+    package_name: piv-tui
+    file_name_template: "{{ .PackageName }}_{{ .Version }}_{{ .Os }}_{{ .Arch }}"
+    maintainer: Christopher Lillthors <2980023+christopherL91@users.noreply.github.com>
+    vendor: smartcard-go
+    homepage: https://github.com/smartcard-go/piv-tui
+    description: Interactive Bubble Tea PIV smartcard dashboard with physical card mockup and facial portrait rendering.
+    license: MIT
+    section: utils
+    formats: [deb]
+    dependencies: [libpcsclite1]
+    recommends: [pcscd]
+    contents:
+      - src: LICENSE
+        dst: /usr/share/doc/piv-tui/LICENSE
+        type: license
+      - src: .completions/piv-tui.bash
+        dst: /usr/share/bash-completion/completions/piv-tui
+      - src: .completions/_piv-tui
+        dst: /usr/share/zsh/vendor-completions/_piv-tui
+      - src: .completions/piv-tui.fish
+        dst: /usr/share/fish/vendor_completions.d/piv-tui.fish
+  - <<: *package
+    id: rpm
+    formats: [rpm]
+    dependencies: [pcsc-lite-libs]
+    recommends: [pcsc-lite]
+
+changelog:
+  use: github-native
+
+release:
+  github:
+    owner: smartcard-go
+    name: piv-tui
